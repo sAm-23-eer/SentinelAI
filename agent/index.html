@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SentinelAI · Payment operations</title>
+<style>
+*{box-sizing:border-box}body{background:#0a1017;color:#ebf2fa;font:15px/1.55 "Segoe UI",Arial,sans-serif;margin:0;--edge:#253242;--green:#64e2c2;--low:#97aabc}main,header{max-width:1170px;margin:auto;padding:0 28px}header,.row,.controls,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header{padding-block:22px;border-bottom:1px solid var(--edge)}header strong{font-size:20px;letter-spacing:-.6px}svg{display:block}small,label,summary,pre,nav,a{font:12px/1.55 Consolas,monospace;color:var(--low)}nav,.right{margin-left:auto}a{color:var(--green)}h1{font-size:32px;letter-spacing:-1px;line-height:1.1;margin:9px 0}h2{font-size:18px;margin:0 0 12px}h3{font-size:14px;margin:22px 0 3px;color:var(--green)}p{margin:3px 0 12px}main{padding-block:35px}.controls{margin:20px 0 8px}button,select{background:#172333;border:1px solid #344456;color:inherit;font:inherit;font-size:14px;padding:9px 14px;border-radius:8px;cursor:pointer}button:hover,select:hover,button.active{border-color:var(--green)}#start{background:var(--green);color:#091d19;font-weight:bold}#status{border-radius:100px;padding:6px 14px;background:#1b2b37;color:var(--green);font-size:14px}.bad{color:#ff937f!important}.grid,.lower{display:grid;gap:14px;margin-top:24px;grid-template-columns:repeat(4,1fr)}article,section{background:#111a25;border:1px solid var(--edge);border-radius:14px;padding:20px;min-width:0}article{padding-bottom:12px}article b{display:block;font-size:27px;font-weight:550;font-variant-numeric:tabular-nums;margin:5px 0}article svg{width:100%;height:60px}.lower{grid-template-columns:32% 1fr;margin-top:14px}#list{display:grid;gap:9px;max-height:450px;overflow:auto}#list button{text-align:left;display:grid;gap:3px;width:100%}#list small{font-size:11px}summary{cursor:pointer;padding:9px 0;border-top:1px solid var(--edge);color:#bdd0e2}pre{overflow:auto;max-height:270px;background:#091019;padding:12px}#report{overflow-wrap:anywhere}.empty{color:var(--low);padding:20px 0}footer{margin:18px 0} @media(max-width:800px){.grid{grid-template-columns:1fr 1fr}.lower{grid-template-columns:1fr}main,header{padding:18px}article{padding:13px}nav{margin:0}#list{max-height:170px}}
+</style>
+<header><svg width="32" height="34" viewBox="0 0 32 34" fill="none" stroke="#64e2c2" stroke-width="2"><path d="M16 2 29 7v10Q27 26 16 32 5 26 3 17V7Z"/><path d="M3 16h7l3-6 5 12 3-6h8"/></svg><strong>SentinelAI</strong><small>/ incident response</small><nav><span id="engine"></span> · <a href="/docs">API docs ↗</a></nav></header>
+<main><div class="row"><div><small>LOCAL LAB &nbsp; / &nbsp; GO API</small><h1>Payment service</h1></div><span class="right" role="status" id="status">Connecting</span></div>
+<div class="controls"><select id="scenario" aria-label="Failure scenario"><option value="pool">Database pool exhaustion</option><option value="slow">Slow authorisation</option><option value="release">Faulty release</option></select><button id="start">Run incident</button><button id="reset">Restore service</button></div>
+<small id="hint" role="status"></small>
+<div class="grid" id="cards"></div>
+<div class="lower"><section><h2>Incident history</h2><div id="list"></div></section>
+<section><div class="row"><h2>Investigation</h2><button class="right" id="export" hidden>Export JSON ↓</button></div><div id="report"></div></section></div>
+<footer><small>Prometheus · 2s refresh · Last 90 samples · Independent chart scales · Recommendations require human review</small></footer></main>
+<script>
+const el=id=>document.getElementById(id)
+const fields=[['lab_error_percent','Error rate','%','#ff8979'],['lab_latency_ms','Mean latency',' ms','#ecc572'],['db_in_use','DB connections',' / 4','#68e1c2'],['lab_cpu_percent','CPU · one core','%','#98aaff']]
+let selected=null,current=null,last='',busy=false
+function add(parent,tag,text,cls=''){const n=document.createElement(tag);n.textContent=text;n.className=cls;parent.append(n);return n}
+function draw(s){
+ el('status').textContent=s.status
+ el('status').className='right '+(s.status==='Healthy'?'':'bad')
+ el('engine').textContent=s.engine+' mode'
+ el('hint').textContent=s.mode==='healthy'?'Traffic runs automatically. Allow 20–30 seconds for detection after starting a scenario.':'Active scenario · '+s.mode+' — Restore service and wait for Healthy before the next run.'
+ el('start').disabled=s.mode!=='healthy'||s.status!=='Healthy'
+ el('cards').replaceChildren()
+ fields.forEach(([key,title,unit,color])=>{
+ const a=add(el('cards'),'article',''),xs=s.samples.map(m=>m[key]),v=xs.at(-1)
+ add(a,'small',title);add(a,'b',v==null?'—':Number(v.toFixed(key==='lab_cpu_percent'?2:1))+unit)
+ const max=Math.max(.01,...xs.filter(Number.isFinite))
+ let d='',gap=true
+ xs.forEach((n,i)=>{if(n==null){gap=true;return}d+=(gap?'M':'L')+(i*220/Math.max(1,xs.length-1))+','+(55-50*n/max);gap=false})
+ a.insertAdjacentHTML('beforeend','<svg aria-hidden="true" viewBox="0 0 220 60" preserveAspectRatio="none"><path d="M0 5H220 M0 30H220 M0 55H220" stroke="#233243"/><path d="'+d+'" stroke="'+color+'" stroke-width="2" fill="none"/></svg>')
+ })
+ current=s.cases.find(c=>c.id===selected)||s.cases[0]
+ const stamp=JSON.stringify([current,s.cases.map(c=>[c.id,c.resolved,!!c.report])])
+ if(stamp===last)return
+ last=stamp
+ const list=el('list'),box=el('report')
+ list.replaceChildren();box.replaceChildren();el('export').hidden=!current?.report
+ if(!current){add(list,'p','No incidents yet.','empty');add(box,'p','Run a scenario above. When a threshold stays breached, the investigation and its evidence will appear here.','empty');return}
+ for(const c of s.cases){
+ const b=add(list,'button','#'+c.id+' · '+c.alert,c===current?'active':'')
+ add(b,'small',(c.resolved?'Resolved':c.severity)+' · '+new Date(c.started*1000).toLocaleString(),c.resolved?'':'bad')
+ b.onclick=()=>{selected=c.id;draw(s)}
+ }
+ const r=current.report
+ if(!r){add(box,'p','Collecting evidence…');return}
+ add(box,'small',r.mode+' · '+current.alert+' · '+(current.resolved?'Resolved in '+(current.resolved-current.started)+'s':'Open'))
+ add(box,'h3','Likely cause');add(box,'p',r.cause);add(box,'h3','Recommended action');add(box,'p',r.action)
+ add(box,'h3','Evidence trail')
+ Object.entries(r.evidence).forEach(([k,v],i)=>{const det=add(box,'details','');add(det,'summary',(i+1)+'  '+k+'()');add(det,'pre',JSON.stringify(v,null,2))})
+}
+async function refresh(){if(busy)return;busy=true;try{draw(await (await fetch('/state')).json())}catch{el('status').textContent='Disconnected'}finally{busy=false}}
+async function run(mode){selected=null;try{const r=await fetch('/lab/'+mode,{method:'POST',headers:{'X-Lab':'local'}});if(!r.ok)throw Error();await refresh()}catch{alert('Could not change scenario. Check the Go API.')}}
+el('start').onclick=()=>run(el('scenario').value)
+el('reset').onclick=()=>run('healthy')
+el('export').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(current,null,2)],{type:'application/json'}));a.download='incident-'+current.id+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+refresh();setInterval(refresh,2000)
+</script></html>

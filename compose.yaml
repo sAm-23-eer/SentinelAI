@@ -1,0 +1,24 @@
+services:
+  api:
+    build: ./api
+    ports: ["127.0.0.1:8080:8080"]
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./monitor/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitor/rules.yml:/etc/prometheus/rules.yml:ro
+    depends_on: [api]
+  agent:
+    build: ./agent
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      API: http://api:8080
+      PROM: http://prometheus:9090
+      STORE: /data/history.db
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      MODEL: ${MODEL:-gpt-4.1-mini}
+    volumes: ["reports:/data"]
+    depends_on: [prometheus]
+volumes:
+  reports:
