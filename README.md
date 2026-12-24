@@ -1,6 +1,14 @@
-# SentinelAI
+# SentinelAI — AI-Powered Incident Response Agent
 
-**Why are payments failing?** Two failures can produce the same error-rate alert. SentinelAI runs a local Go payment service, detects incidents with Prometheus, and uses a LangGraph investigator to check the evidence before proposing a next step.
+## The problem
+
+An error-rate alert tells engineers that requests are failing. To find out why, they often have to compare application logs, service metrics, database activity and recent deployments. Two incidents can trigger the same alert and require very different fixes.
+
+## The solution
+
+SentinelAI detects backend incidents with Prometheus and uses a LangGraph agent to investigate them. The agent gathers evidence through read-only tools, identifies a likely cause and recommends what an engineer should check next. Built-in rules guide the investigation by default. In optional AI mode, a language model chooses the next tool based on earlier findings.
+
+The demo uses a local Go payment API to reproduce three failures. An exhausted database connection pool and a faulty release trigger the same error-rate alert. A slow payment provider shows why latency matters even when requests succeed.
 
 ![Dashboard showing a measured pool exhaustion incident in rules mode](dashboard.jpg)
 
