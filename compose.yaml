@@ -16,7 +16,7 @@ services:
       API: http://api:8080
       PROM: http://prometheus:9090
       STORE: /data/history.db
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_API_KEY: ${SENTINEL_OPENAI_API_KEY:-}
       MODEL: ${MODEL:-gpt-4.1-mini}
     volumes: ["reports:/data"]
     depends_on: [prometheus]

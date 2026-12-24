@@ -6,7 +6,11 @@
 
 [Learn the code and practise the interview](INTERVIEW.md) · [Alert rules](monitor/rules.yml) · [Investigation graph](agent/investigate.py)
 
-## Run on Windows
+## Free interactive replay
+
+Open [pages/index.html](pages/index.html) locally in a browser after cloning, or deploy this directory as Cloudflare Workers Static Assets with the included wrangler.jsonc. The page replays three measured rules-mode runs. Use the timeline to compare the failure and recovery. The public build contains only synthetic lab observations. It has no backend endpoints, credentials or live model calls.
+
+## Run the full lab on Windows
 
 Install Git for Windows and Docker Desktop with Linux containers. Start Docker Desktop and wait for the engine. In PowerShell run
 
@@ -51,7 +55,7 @@ flowchart TD
 
 **Rules mode** runs by default without a key. It uses a deterministic decision tree inside LangGraph. **LLM mode** sends the alert and accumulated tool results to the configured OpenAI model. The model chooses a function on each turn, then sees its result before choosing again. No scenario name is supplied. Seven distinct read-only checks bound the investigation. The report function becomes available after two observations. A model error invokes the labelled rules fallback. Model output is a hypothesis for human review.
 
-To enable the model, create a local file once and edit it with your own API key. API usage can incur charges. Keep .env private and use synthetic data only.
+Optional paid mode only. To opt in, set SENTINEL_OPENAI_API_KEY in the local .env file. API usage can incur charges. Keep .env private and use synthetic data only.
 
 ```powershell
 if (!(Test-Path .env)) { Copy-Item .env.example .env }
@@ -59,7 +63,7 @@ notepad .env
 docker compose up -d --force-recreate agent
 ```
 
-Choose a tool-capable model available to your account using MODEL. Verify the **individual report** says LLM. To return to rules mode clear OPENAI_API_KEY in .env and the shell, then recreate the agent.
+Choose a tool-capable model available to your account using MODEL. Verify the **individual report** says LLM. To return to rules mode clear SENTINEL_OPENAI_API_KEY in .env and the shell, then recreate the agent.
 
 ## Detection and storage
 
@@ -76,7 +80,7 @@ docker compose exec agent python smoke.py
 docker compose down
 ```
 
-The build runs Go tests. The smoke test expects a healthy rules-mode lab, runs all three failures sequentially and restores service after each. Allow a few minutes. The model unit test uses scripted API responses. Use your own key for a live model trial.
+The build runs Go tests. The smoke test expects a healthy rules-mode lab, runs all three failures sequentially and restores service after each. Allow a few minutes. The model unit test uses scripted API responses. Skip live model trials for a fully free run.
 
 If telemetry is unavailable, check [targets](http://localhost:9090/targets) and the service logs. If a port is busy, change only the host port in compose.yaml. For example, use `127.0.0.1:8001:8000` and open port 8001. Run `docker compose up -d --build` after changes.
 

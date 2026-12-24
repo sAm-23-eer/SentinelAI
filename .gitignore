@@ -7,3 +7,6 @@ __pycache__/
 api/api
 *.exe
 .ruff_cache/
+
+.wrangler/
+.dev.vars*
