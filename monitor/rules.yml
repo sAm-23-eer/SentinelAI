@@ -1,0 +1,25 @@
+groups:
+  - name: payments
+    rules:
+      - record: lab_error_percent
+        expr: 100 * rate(payment_errors_total[12s]) / clamp_min(rate(payment_requests_total[12s]), 0.001)
+      - record: lab_latency_ms
+        expr: 1000 * rate(payment_duration_seconds_sum[12s]) / clamp_min(rate(payment_requests_total[12s]), 0.001)
+      - record: lab_cpu_percent
+        expr: 100 * rate(process_cpu_seconds_total[12s])
+      - alert: PaymentErrors
+        expr: lab_error_percent > 10
+        for: 8s
+        labels: {severity: critical}
+      - alert: SlowPayments
+        expr: lab_latency_ms > 2000
+        for: 8s
+        labels: {severity: warning}
+      - alert: HighCPU
+        expr: lab_cpu_percent > 90
+        for: 2m
+        labels: {severity: warning}
+      - alert: PaymentsDown
+        expr: up{job="payments"} == 0
+        for: 8s
+        labels: {severity: critical}
